@@ -5,7 +5,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.*
-import android.view.View.OnTouchListener
+import android.widget.FrameLayout
 import androidx.annotation.IdRes
 
 /**
@@ -65,10 +65,28 @@ abstract class WindowFloatView(private val context: Application) {
     }
 
     private fun create() {
-        rootView = LayoutInflater.from(context).inflate(getLayoutView(), null)
+        val content = LayoutInflater.from(context).inflate(getLayoutView(), null)
+        val container = DraggableFloatLayout(context).apply {
+            addView(
+                content,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        rootView = container
         onCreate(rootView, params)
+        container.setDraggable(isCanMove)
         if (isCanMove) {
-            rootView.setOnTouchListener(FloatOnTouchListener())
+            container.bind(windowManager, params, isEnableEdgeSnap()) { x, y ->
+                onPositionUpdated(x, y)
+            }
+        }
+        // 还原上次保存的位置（hide/show 或服务重建后回到原处）
+        getSavedPosition()?.let {
+            params.x = it[0]
+            params.y = it[1]
         }
     }
 
@@ -151,33 +169,23 @@ abstract class WindowFloatView(private val context: Application) {
         return -1
     }
 
-    private inner class FloatOnTouchListener : OnTouchListener {
-
-        private var x = 0
-        private var y = 0
-
-        override fun onTouch(v: View, event: MotionEvent): Boolean {
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    x = event.rawX.toInt()
-                    y = event.rawY.toInt()
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val nowX = event.rawX.toInt()
-                    val nowY = event.rawY.toInt()
-                    val movedX = nowX - x
-                    val movedY = nowY - y
-                    x = nowX
-                    y = nowY
-                    params.x = params.x + movedX
-                    params.y = params.y + movedY
-
-                    // 更新悬浮窗控件布局
-                    windowManager.updateViewLayout(v, params)
-                }
-                else -> {}
-            }
-            return false
-        }
+    /**
+     * 是否开启拖拽松手后的吸边效果，默认开启。
+     */
+    protected open fun isEnableEdgeSnap(): Boolean {
+        return true
     }
+
+    /**
+     * 还原悬浮窗位置，返回 [x, y]（像素）；返回 null 表示使用默认位置。
+     * 子类可在此读取持久化坐标，实现「hide/show 或服务重建后回到上次位置」。
+     */
+    protected open fun getSavedPosition(): IntArray? {
+        return null
+    }
+
+    /**
+     * 拖拽（含吸边）结束后回调最终坐标，子类可在此持久化位置。
+     */
+    protected open fun onPositionUpdated(x: Int, y: Int) {}
 }

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew :widget:compileDebugKotlin :app:compileDebugKotlin --console=plain)",
+      "Bash(command -v gradle)",
+      "Bash(gradle -v)",
+      "Read(//e/claudeCoding/my-worktrees/andxz-3/opus-bench-andxz-3-opus-20260614-020812/$HOME/.gradle/wrapper/**)",
+      "Read(//e/claudeCoding/my-worktrees/andxz-3/opus-bench-andxz-3-opus-20260614-020812/$HOME/.gradle/**)"
+    ]
+  }
+}

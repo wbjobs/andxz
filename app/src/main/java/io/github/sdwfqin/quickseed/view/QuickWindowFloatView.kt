@@ -18,6 +18,7 @@ import androidx.appcompat.widget.AppCompatButton
 import com.blankj.utilcode.util.ConvertUtils
 import com.blankj.utilcode.util.LogUtils
 import com.blankj.utilcode.util.ServiceUtils
+import com.blankj.utilcode.util.SPUtils
 import com.blankj.utilcode.util.ToastUtils
 import io.github.sdwfqin.quickseed.R
 import io.github.sdwfqin.quickseed.services.ScreenRecorderService
@@ -162,5 +163,32 @@ class QuickWindowFloatView(context: Application, data: Intent?) : WindowFloatVie
         ScreenCaptureManager.instance.release()
         //关闭服务
         ServiceUtils.stopService(ScreenRecorderService::class.java)
+    }
+
+    /**
+     * 读取上次保存的悬浮窗位置，实现重建（含服务重启）后回到原处。
+     */
+    override fun getSavedPosition(): IntArray? {
+        val sp = SPUtils.getInstance(SP_NAME)
+        val x = sp.getInt(KEY_X, POSITION_UNSET)
+        val y = sp.getInt(KEY_Y, POSITION_UNSET)
+        return if (x == POSITION_UNSET || y == POSITION_UNSET) null else intArrayOf(x, y)
+    }
+
+    /**
+     * 拖拽 / 吸边结束后持久化坐标。
+     */
+    override fun onPositionUpdated(x: Int, y: Int) {
+        SPUtils.getInstance(SP_NAME).apply {
+            put(KEY_X, x)
+            put(KEY_Y, y)
+        }
+    }
+
+    companion object {
+        private const val SP_NAME = "quick_float_window"
+        private const val KEY_X = "pos_x"
+        private const val KEY_Y = "pos_y"
+        private const val POSITION_UNSET = Int.MIN_VALUE
     }
 }
