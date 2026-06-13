@@ -11,6 +11,7 @@ import android.widget.TextView;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
+import io.github.sdwfqin.paylib.unified.PayChannel;
 import io.github.sdwfqin.samplecommonlibrary.R;
 
 /**
@@ -27,7 +28,7 @@ public class BottomDialogPayFragment extends BottomSheetDialogFragment implement
     private RadioButton mAlipay;
     private TextView mPayb;
 
-    private int payType = 0;
+    private PayChannel mPayChannel = PayChannel.WECHAT;
 
     /**
      * 按钮监听接口
@@ -37,9 +38,9 @@ public class BottomDialogPayFragment extends BottomSheetDialogFragment implement
         /**
          * 付款
          *
-         * @param type 0微信，1支付宝
+         * @param channel 支付渠道
          */
-        void pay(int type);
+        void pay(PayChannel channel);
     }
 
     /**
@@ -76,11 +77,11 @@ public class BottomDialogPayFragment extends BottomSheetDialogFragment implement
             if (checkedId == R.id.wechat) {
                 mWechat.setCompoundDrawablesWithIntrinsicBounds(wechat, null, choose1, null);
                 mAlipay.setCompoundDrawablesWithIntrinsicBounds(alipay, null, no_choose1, null);
-                payType = 0;
+                mPayChannel = PayChannel.WECHAT;
             } else if (checkedId == R.id.alipay) {
                 mWechat.setCompoundDrawablesWithIntrinsicBounds(wechat, null, no_choose1, null);
                 mAlipay.setCompoundDrawablesWithIntrinsicBounds(alipay, null, choose1, null);
-                payType = 1;
+                mPayChannel = PayChannel.ALIPAY;
             }
         });
 
@@ -91,7 +92,7 @@ public class BottomDialogPayFragment extends BottomSheetDialogFragment implement
     public void onClick(View v) {
 
         if (v.getId() == R.id.payb) {
-            mOnDialogClickListener.pay(payType);
+            mOnDialogClickListener.pay(mPayChannel);
             dismiss();
         }
     }

@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls gradlew*)",
+      "Bash(./gradlew :paylib:compileDebugJavaWithJavac :sampleCommonLibrary:compileDebugJavaWithJavac --no-daemon)",
+      "Read(//c/Users/61910/.gradle/wrapper/dists/**)",
+      "Bash(gradle --version)"
+    ]
+  }
+}
