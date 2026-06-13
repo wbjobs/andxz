@@ -21,4 +21,10 @@ interface PictureUploadCallback<T : PictureUploadModel> {
      * 添加图片按钮
      */
     fun onAddPic(maxPic: Int, list: List<T>)
+
+    /**
+     * 拖拽排序完成回调
+     * @param list 排序后的列表
+     */
+    fun onSortChanged(list: List<T>) {}
 }

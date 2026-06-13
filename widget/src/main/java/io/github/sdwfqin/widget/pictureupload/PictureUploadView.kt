@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.blankj.utilcode.util.ConvertUtils
 import io.github.sdwfqin.widget.R
@@ -48,6 +49,10 @@ class PictureUploadView<T : PictureUploadModel> constructor(
     private lateinit var mUploadAdapter: PictureUploadAdapter<T>
     private var mCallback: PictureUploadCallback<T>? = null
     private lateinit var mGridLayoutManager: GridLayoutManager
+    private var mItemTouchHelper: ItemTouchHelper? = null
+
+    /** 标记本次拖拽是否发生了位移 */
+    private var mHasDragged = false
 
     init {
         LayoutInflater.from(mContext).inflate(R.layout.quick_picture_upload_view, this)
@@ -105,6 +110,104 @@ class PictureUploadView<T : PictureUploadModel> constructor(
                 }
             }
         }
+
+        // 长按拖拽排序
+        val dragCallback = object : ItemTouchHelper.Callback() {
+
+            override fun getMovementFlags(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder
+            ): Int {
+                val pos = viewHolder.adapterPosition
+                // null 占位项（加号位）不允许拖拽，也不允许作为拖拽目标
+                if (pos == RecyclerView.NO_POSITION
+                    || pos >= mDataList.size
+                    || mDataList[pos] == null
+                ) {
+                    return makeMovementFlags(0, 0)
+                }
+                val dragFlags = ItemTouchHelper.UP or ItemTouchHelper.DOWN or
+                        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+                return makeMovementFlags(dragFlags, 0)
+            }
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val from = viewHolder.adapterPosition
+                val to = target.adapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) {
+                    return false
+                }
+                if (from >= mDataList.size || to >= mDataList.size) {
+                    return false
+                }
+                // 不允许拖到 null 占位项上
+                if (mDataList[from] == null || mDataList[to] == null) {
+                    return false
+                }
+                // remove+add 而非 swap，与 notifyItemMoved 语义一致
+                val item = mDataList.removeAt(from)
+                mDataList.add(to, item)
+                mUploadAdapter.notifyItemMoved(from, to)
+                mHasDragged = true
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                // 不支持侧滑
+            }
+
+            override fun canDropOver(
+                recyclerView: RecyclerView,
+                current: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val pos = target.adapterPosition
+                return pos != RecyclerView.NO_POSITION
+                        && pos < mDataList.size
+                        && mDataList[pos] != null
+            }
+
+            override fun isLongPressDragEnabled(): Boolean = true
+
+            override fun isItemViewSwipeEnabled(): Boolean = false
+
+            override fun onSelectedChanged(
+                viewHolder: RecyclerView.ViewHolder?,
+                actionState: Int
+            ) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    viewHolder?.itemView?.apply {
+                        scaleX = 1.05f
+                        scaleY = 1.05f
+                        elevation = 8f
+                    }
+                }
+            }
+
+            override fun clearView(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder
+            ) {
+                super.clearView(recyclerView, viewHolder)
+                viewHolder.itemView.apply {
+                    scaleX = 1f
+                    scaleY = 1f
+                    elevation = 0f
+                }
+                if (mHasDragged) {
+                    mHasDragged = false
+                    val sortedList: List<T> = mDataList.filterNotNull()
+                    mCallback?.onSortChanged(sortedList)
+                }
+            }
+        }
+        mItemTouchHelper = ItemTouchHelper(dragCallback)
+        mItemTouchHelper?.attachToRecyclerView(mRecyclerView)
     }
 
     /**
@@ -164,7 +267,7 @@ class PictureUploadView<T : PictureUploadModel> constructor(
      */
     fun addData(data: MutableList<T>) {
         val size = mDataList.size
-        if (size <= mMaxSize && mDataList[size - 1] == null) {
+        if (size > 0 && size <= mMaxSize && mDataList[size - 1] == null) {
             mDataList.removeAt(mDataList.size - 1)
         }
         mDataList.addAll(data)
