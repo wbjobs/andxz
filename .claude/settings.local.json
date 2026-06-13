@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs grep:*)",
+      "Bash(.gradlew.bat :quicklib:compileDebugJavaWithJavac)",
+      "Bash(cmd /c \"gradlew.bat :quicklib:compileDebugJavaWithJavac 2>&1\")",
+      "Bash(./gradlew :quicklib:compileDebugJavaWithJavac)"
+    ]
+  }
+}

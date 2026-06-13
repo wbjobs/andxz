@@ -1,16 +1,25 @@
 package io.github.sdwfqin.quicklib.webview;
 
 import android.view.KeyEvent;
+import android.view.View;
 import android.webkit.WebView;
 import android.widget.LinearLayout;
 
 import com.just.agentweb.AgentWeb;
 import com.just.agentweb.WebChromeClient;
+
+import java.util.Map;
+
 import io.github.sdwfqin.quicklib.base.BaseActivity;
 import io.github.sdwfqin.quicklib.databinding.QuickActivityWebViewBinding;
 
 /**
  * 描述：WebViewActivity基类
+ * <p>
+ * 支持自定义 header、userAgent、标题栏显隐。
+ * 子类可通过重写 {@link #loadIntentExtras()}、{@link #getHeaders()}、
+ * {@link #getUserAgent()}、{@link #isTitleBarVisible()} 来定制行为，
+ * 也可继续像以往一样只重写 {@link #getUrl()} 和 {@link #getActivityTitle()}。
  *
  * @author zhangqin
  * @date 2018/6/19
@@ -20,6 +29,13 @@ public abstract class QuickBaseWebViewActivity extends BaseActivity<QuickActivit
     protected String mUrl;
     protected AgentWeb mAgentWeb;
 
+    /** 自定义 HTTP 请求头，key-value 形式 */
+    protected Map<String, String> mHeaders;
+    /** 自定义 UserAgent */
+    protected String mUserAgent;
+    /** 标题栏是否可见，默认 true */
+    protected boolean mTitleVisible = true;
+
     @Override
     protected QuickActivityWebViewBinding getViewBinding() {
         return QuickActivityWebViewBinding.inflate(getLayoutInflater());
@@ -27,7 +43,14 @@ public abstract class QuickBaseWebViewActivity extends BaseActivity<QuickActivit
 
     @Override
     protected void initEventAndData() {
+        // 1. 先让子类从 Intent 中读取参数（在 initWebView 之前）
+        loadIntentExtras();
+
+        // 2. 设置标题栏
         mNavBar.setTitle(getActivityTitle());
+        if (!isTitleBarVisible()) {
+            mNavBar.setVisibility(View.GONE);
+        }
 
         mNavBar.addLeftBackImageButton().setOnClickListener(v -> {
             // true表示AgentWeb处理了该事件
@@ -36,7 +59,20 @@ public abstract class QuickBaseWebViewActivity extends BaseActivity<QuickActivit
             }
         });
 
+        // 3. 初始化 WebView（此时 mHeaders / mUserAgent 已就绪）
         initWebView();
+    }
+
+    /**
+     * 从 Intent 中读取参数。
+     * <p>
+     * 在 {@link #initEventAndData()} 中、{@link #initWebView()} 之前被调用。
+     * 子类重写此方法读取自己的参数，并赋值到 {@link #mHeaders}、{@link #mUserAgent} 等字段。
+     * <p>
+     * 默认实现为空，不读取任何 Intent extra。
+     */
+    protected void loadIntentExtras() {
+        // 默认空实现，子类按需重写
     }
 
     protected AgentWeb.CommonBuilder getWebViewCommonBuilder() {
@@ -57,10 +93,26 @@ public abstract class QuickBaseWebViewActivity extends BaseActivity<QuickActivit
 
     protected void initWebView() {
         mAgentWeb = getWebViewCommonBuilder()
-                //.defaultProgressBarColor() // 使用默认进度条颜色
                 .createAgentWeb()
-                .ready()
-                .go(mUrl = getUrl());
+                .ready();
+
+        // 设置自定义 UserAgent（在加载 URL 之前）
+        String ua = getUserAgent();
+        if (ua != null && !ua.isEmpty()) {
+            mAgentWeb.getAgentWebSettings().getWebSettings().setUserAgentString(ua);
+        }
+
+        // 加载 URL（如有），并携带自定义 headers
+        String url = getUrl();
+        Map<String, String> headers = getHeaders();
+        if (url != null) {
+            mUrl = url;
+            if (headers != null && !headers.isEmpty()) {
+                mAgentWeb.getUrlLoader().loadUrl(url, headers);
+            } else {
+                mAgentWeb.go(url);
+            }
+        }
     }
 
     @Override
@@ -97,6 +149,8 @@ public abstract class QuickBaseWebViewActivity extends BaseActivity<QuickActivit
         super.onDestroy();
     }
 
+    // ==================== 子类可重写的模板方法 ====================
+
     /**
      * 设置url地址
      */
@@ -114,5 +168,35 @@ public abstract class QuickBaseWebViewActivity extends BaseActivity<QuickActivit
      */
     protected boolean isAutoSetTitle() {
         return true;
+    }
+
+    /**
+     * 获取自定义 HTTP 请求头。
+     * <p>
+     * 在 {@link #initWebView()} 中被调用，子类可重写以提供自定义 headers。
+     * 默认返回 {@link #mHeaders}（由 {@link #loadIntentExtras()} 赋值）。
+     */
+    protected Map<String, String> getHeaders() {
+        return mHeaders;
+    }
+
+    /**
+     * 获取自定义 UserAgent。
+     * <p>
+     * 在 {@link #initWebView()} 中被调用，子类可重写以提供自定义 UA。
+     * 默认返回 {@link #mUserAgent}（由 {@link #loadIntentExtras()} 赋值）。
+     */
+    protected String getUserAgent() {
+        return mUserAgent;
+    }
+
+    /**
+     * 标题栏是否可见。
+     * <p>
+     * 在 {@link #initEventAndData()} 中被调用，子类可重写。
+     * 默认返回 {@link #mTitleVisible}（由 {@link #loadIntentExtras()} 赋值）。
+     */
+    protected boolean isTitleBarVisible() {
+        return mTitleVisible;
     }
 }
