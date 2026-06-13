@@ -1,23 +1,21 @@
 package io.github.sdwfqin.quicklib.imagepreview
 
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
-import com.blankj.utilcode.util.*
+import androidx.lifecycle.lifecycleScope
+import com.blankj.utilcode.util.LogUtils
 import com.google.android.material.snackbar.Snackbar
 import io.github.sdwfqin.imageloader.ImageLoaderManager
 import io.github.sdwfqin.imageloader.progress.OnProgressListener
 import io.github.sdwfqin.quicklib.R
 import io.github.sdwfqin.quicklib.base.BaseFragment
-import io.github.sdwfqin.quicklib.base.QuickConstants
 import io.github.sdwfqin.quicklib.databinding.QuickFragmentImagePreviewBinding
-import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 描述：显示图片
@@ -61,7 +59,7 @@ class ImagePreviewFragment : BaseFragment<QuickFragmentImagePreviewBinding>() {
         // setOnLongClickListener中return的值决定是否在长按后再加一个短按动作
         // true为不加短按,false为加入短按
         mBinding.image.setOnLongClickListener {
-            initSaveImageDialog()
+            initImageDialog()
             false
         }
         mBinding.image.setOnClickListener { mBaseActivity.getActivity().finish() }
@@ -69,11 +67,18 @@ class ImagePreviewFragment : BaseFragment<QuickFragmentImagePreviewBinding>() {
 
     override fun initClickListener() {}
 
-    private fun initSaveImageDialog() {
+    /**
+     * 弹出图片操作弹窗（保存/分享/取消）
+     */
+    private fun initImageDialog() {
         val bottomSheetDialogFragment = BottomDialogImagePreviewFragment.Builder()
             .setOnClickListener(object : BottomDialogImagePreviewFragment.OnDialogClickListener {
                 override fun save() {
                     saveImage()
+                }
+
+                override fun share() {
+                    shareImage()
                 }
 
                 override fun exit() {}
@@ -85,41 +90,94 @@ class ImagePreviewFragment : BaseFragment<QuickFragmentImagePreviewBinding>() {
     /**
      * 保存图片
      */
-    fun saveImage() {
-        if (SDCardUtils.isSDCardEnableByEnvironment()) {
+    private fun saveImage() {
+        showProcessingProgress()
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val filePath =
-                    QuickConstants.SAVE_REAL_PATH + url.substring(url.lastIndexOf("/"))
-                if (FileUtils.createOrExistsFile(filePath)) {
-                    val bitmapDrawable = mBinding.image.drawable as BitmapDrawable
-                    val bitmap2Bytes = ImageUtils.bitmap2Bytes(
-                        bitmapDrawable.bitmap,
-                        Bitmap.CompressFormat.JPEG,
-                        100
-                    )
-                    if (FileIOUtils.writeFileFromBytesByStream(filePath, bitmap2Bytes)) {
-                        Snackbar.make(
-                            mBinding.root,
-                            R.string.quick_img_save_success,
-                            Snackbar.LENGTH_SHORT
-                        ).show()
-                        val contentUri = Uri.fromFile(File(filePath))
-                        val mediaScanIntent =
-                            Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, contentUri)
-                        mContext.sendBroadcast(mediaScanIntent)
-                    } else {
-                        throw Exception(getString(R.string.quick_img_save_error))
+                val file = ImageOperationHelper.resolveImageToFile(
+                    context = mContext,
+                    url = url,
+                    imageView = mBinding.image
+                ) { progress ->
+                    // 下载进度回调（仅网络图片未缓存时触发）
+                    withContext(Dispatchers.Main) {
+                        mBinding.progressBar.visibility = View.VISIBLE
+                        mBinding.progressBar.progress = progress
                     }
-                } else {
-                    throw Exception(getString(R.string.quick_img_save_error))
+                }
+
+                val fileName = ImageOperationHelper.resolveFileName(url)
+                ImageOperationHelper.saveImageToGallery(mContext, file, fileName)
+
+                withContext(Dispatchers.Main) {
+                    hideProcessingProgress()
+                    Snackbar.make(
+                        mBinding.root,
+                        R.string.quick_img_save_success,
+                        Snackbar.LENGTH_SHORT
+                    ).show()
                 }
             } catch (e: Exception) {
                 LogUtils.e(e)
-                mBaseActivity.showMsg(e.message!!)
+                withContext(Dispatchers.Main) {
+                    hideProcessingProgress()
+                    mBaseActivity.showMsg(getString(R.string.quick_img_save_error))
+                }
             }
-        } else {
-            mBaseActivity.showMsg(getString(R.string.quick_sd_not_found))
         }
+    }
+
+    /**
+     * 分享原图
+     */
+    private fun shareImage() {
+        showProcessingProgress()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val file = ImageOperationHelper.resolveImageToFile(
+                    context = mContext,
+                    url = url,
+                    imageView = mBinding.image
+                ) { progress ->
+                    withContext(Dispatchers.Main) {
+                        mBinding.progressBar.visibility = View.VISIBLE
+                        mBinding.progressBar.progress = progress
+                    }
+                }
+
+                val fileName = ImageOperationHelper.resolveFileName(url)
+
+                withContext(Dispatchers.Main) {
+                    hideProcessingProgress()
+                    activity?.let { act ->
+                        ImageOperationHelper.shareImage(act, file, fileName)
+                    } ?: run {
+                        mBaseActivity.showMsg(getString(R.string.quick_img_share_error))
+                    }
+                }
+            } catch (e: Exception) {
+                LogUtils.e(e)
+                withContext(Dispatchers.Main) {
+                    hideProcessingProgress()
+                    mBaseActivity.showMsg(getString(R.string.quick_img_share_error))
+                }
+            }
+        }
+    }
+
+    /**
+     * 显示处理中的进度指示
+     */
+    private fun showProcessingProgress() {
+        mBinding.progressBar.visibility = View.VISIBLE
+        mBinding.progressBar.progress = 0
+    }
+
+    /**
+     * 隐藏处理中的进度指示
+     */
+    private fun hideProcessingProgress() {
+        mBinding.progressBar.visibility = View.GONE
     }
 
     companion object {

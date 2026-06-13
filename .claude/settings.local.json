@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(find . -name build.gradle -path */project* -o -name settings.gradle*)",
+      "Bash(python3:*)",
+      "Bash(python /tmp/write_plan.py)",
+      "Read(//tmp/**)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(echo $TEMP)",
+      "Bash(echo $TMP)",
+      "Bash(python:*)",
+      "Bash(PLANPATH=\"/c/Users/61910/.claude/plans/radiant-whistling-barto-agent-a3019ba6cef1f4378.md\")"
+    ]
+  }
+}

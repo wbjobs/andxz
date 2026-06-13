@@ -20,6 +20,17 @@
     <uses-feature android:name="android.hardware.camera.autofocus" />
 
     <application>
+        <!-- FileProvider for sharing images -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.quicklib.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/quicklib_file_paths" />
+        </provider>
+
         <activity
             android:name=".webview.QuickWebViewActivity"
             android:configChanges="orientation|keyboardHidden|screenSize|uiMode" />
