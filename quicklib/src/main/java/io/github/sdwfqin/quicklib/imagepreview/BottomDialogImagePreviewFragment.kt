@@ -9,7 +9,7 @@ import io.github.sdwfqin.quicklib.R
 import io.github.sdwfqin.quicklib.databinding.QuickBottomImagePreviewBinding
 
 /**
- * 描述：保存图片弹窗
+ * 描述：图片操作弹窗（分享原图 / 保存图片）
  *
  * @author 张钦
  * @date 2018/1/16
@@ -23,6 +23,11 @@ class BottomDialogImagePreviewFragment : BottomSheetDialogFragment(), View.OnCli
      * 按钮监听接口
      */
     interface OnDialogClickListener {
+        /**
+         * 分享原图
+         */
+        fun share()
+
         /**
          * 相册
          */
@@ -39,6 +44,7 @@ class BottomDialogImagePreviewFragment : BottomSheetDialogFragment(), View.OnCli
         mBinding = QuickBottomImagePreviewBinding.inflate(
             layoutInflater
         )
+        mBinding.share.setOnClickListener(this)
         mBinding.save.setOnClickListener(this)
         mBinding.exit.setOnClickListener(this)
         dialog.setContentView(mBinding.root)
@@ -48,13 +54,19 @@ class BottomDialogImagePreviewFragment : BottomSheetDialogFragment(), View.OnCli
     }
 
     override fun onClick(v: View) {
-        val i = v.id
-        if (i == R.id.save) {
-            mOnDialogClickListener?.save()
-            dismiss()
-        } else if (i == R.id.exit) {
-            mOnDialogClickListener?.exit()
-            dismiss()
+        when (v.id) {
+            R.id.share -> {
+                mOnDialogClickListener?.share()
+                dismiss()
+            }
+            R.id.save -> {
+                mOnDialogClickListener?.save()
+                dismiss()
+            }
+            R.id.exit -> {
+                mOnDialogClickListener?.exit()
+                dismiss()
+            }
         }
     }
 

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew :quicklib:assembleDebug --console=plain)",
+      "Bash(gradle -v)"
+    ]
+  }
+}

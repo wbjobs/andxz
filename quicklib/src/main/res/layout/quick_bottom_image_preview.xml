@@ -10,6 +10,19 @@
         android:orientation="vertical">
 
         <TextView
+            android:id="@+id/share"
+            android:layout_width="match_parent"
+            android:layout_height="45dp"
+            android:background="@color/white"
+            android:gravity="center"
+            android:text="@string/quick_img_share" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#EEEEEE" />
+
+        <TextView
             android:id="@+id/save"
             android:layout_width="match_parent"
             android:layout_height="45dp"
