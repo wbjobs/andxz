@@ -3,6 +3,7 @@ package io.github.sdwfqin.quickseed.ui.components
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.Point
 import android.net.Uri
@@ -19,6 +20,14 @@ import androidx.camera.core.ImageCapture.OutputFileResults
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -62,6 +71,28 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
     private lateinit var mCameraControl: CameraControl
     private lateinit var mPreview: Preview
     private lateinit var mCameraSelector: CameraSelector
+
+    /**
+     * 视频录制用例
+     */
+    private var mVideoCapture: VideoCapture<Recorder>? = null
+    private var mRecording: Recording? = null
+
+    /**
+     * 当前模式（拍照/录像）
+     */
+    private var mCaptureMode = CAPTURE_MODE_PHOTO
+
+    /**
+     * 录像模式下手电筒是否开启
+     */
+    private var mTorchEnabled = false
+
+    /**
+     * 录像文件 uri 及最近一次保存的是否为视频
+     */
+    private var mVideoPathUri: Uri? = null
+    private var mIsLastSavedVideo = false
 
     /**
      * 屏幕比例
@@ -128,11 +159,19 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
         /**
          * 保存图片
          */
-        mBinding.captureButton.setOnClickListener { saveImage() }
+        mBinding.captureButton.setOnClickListener {
+            if (mCaptureMode == CAPTURE_MODE_VIDEO) toggleRecording() else saveImage()
+        }
         /**
          * 修改闪光灯模式
          */
         mBinding.btnLight.setOnClickListener {
+            if (mCaptureMode == CAPTURE_MODE_VIDEO) {
+                mTorchEnabled = !mTorchEnabled
+                mCameraControl.enableTorch(mTorchEnabled)
+                mBinding.btnLight.text = if (mTorchEnabled) "手电筒：开" else "手电筒：关"
+                return@setOnClickListener
+            }
             when (mImageCapture.flashMode) {
                 ImageCapture.FLASH_MODE_AUTO -> {
                     mImageCapture.flashMode = ImageCapture.FLASH_MODE_ON
@@ -189,11 +228,13 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
          * 在相册打开图片
          */
         mBinding.ivPictures.setOnClickListener {
-            mImagePathUri?.let {
+            val uri = if (mIsLastSavedVideo) mVideoPathUri else mImagePathUri
+            val type = if (mIsLastSavedVideo) "video/*" else "image/*"
+            uri?.let {
                 val intent = Intent()
                 intent.action = Intent.ACTION_VIEW
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                intent.setDataAndType(it, "image/*")
+                intent.setDataAndType(it, type)
                 startActivity(intent)
             }
         }
@@ -201,6 +242,18 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
         mBinding.btnCameraHdr.setOnClickListener {
             isEnabledHdr = !isEnabledHdr
             changeCameraConfig(CHANGE_TYPE_HDR)
+        }
+
+        mBinding.btnMode.setOnClickListener {
+            if (mRecording != null) {
+                return@setOnClickListener
+            }
+            mCaptureMode = if (mCaptureMode == CAPTURE_MODE_PHOTO) {
+                CAPTURE_MODE_VIDEO
+            } else {
+                CAPTURE_MODE_PHOTO
+            }
+            changeCameraConfig(CHANGE_TYPE_MODE)
         }
     }
 
@@ -210,27 +263,7 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
             mExtensionsManager = ExtensionsManager.getInstanceAsync(this@CameraXDemoActivity, mCameraProvider).get()
             initUseCases()
             try {
-                mCameraProvider.unbindAll()
-                var cameraSelector = mCameraSelector
-                if (isEnabledHdr) {
-                    cameraSelector = mExtensionsManager.getExtensionEnabledCameraSelector(
-                        mCameraSelector,
-                        ExtensionMode.HDR
-                    )
-                }
-                val camera = mCameraProvider.bindToLifecycle(
-                    this@CameraXDemoActivity,
-                    cameraSelector,
-                    mPreview,
-                    mImageCapture,
-                    mImageAnalysis
-                )
-                if (isEnabledHdr) {
-                    changeCameraConfig(CHANGE_TYPE_HDR)
-                }
-                mCameraInfo = camera.cameraInfo
-                mCameraControl = camera.cameraControl
-                initCameraListener()
+                bindCurrentModeUseCases()
             } catch (e: ExecutionException) {
                 LogUtils.e(e)
                 // No errors need to be handled for this Future.
@@ -300,7 +333,7 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
     private fun initUseCases() {
         initImageAnalysis()
         initImageCapture()
-        // 视频：VideoCapture
+        initVideoCapture()
         initPreview()
         initCameraSelector()
         initHdr()
@@ -452,6 +485,231 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
     }
 
     /**
+     * 构建视频录制用例
+     */
+    private fun initVideoCapture() {
+        val recorder = Recorder.Builder()
+            .setQualitySelector(
+                QualitySelector.from(
+                    Quality.HIGHEST,
+                    FallbackStrategy.higherQualityOrLowerThan(Quality.SD)
+                )
+            )
+            .build()
+        val videoCapture = VideoCapture.withOutput(recorder)
+        mVideoCapture = videoCapture
+
+        // 旋转监听
+        val orientationEventListener: OrientationEventListener =
+            object : OrientationEventListener(mContext) {
+                override fun onOrientationChanged(orientation: Int) {
+                    videoCapture.targetRotation = when (orientation) {
+                        in 45..134 -> Surface.ROTATION_270
+                        in 135..224 -> Surface.ROTATION_180
+                        in 225..314 -> Surface.ROTATION_90
+                        else -> Surface.ROTATION_0
+                    }
+                }
+            }
+        orientationEventListener.enable()
+    }
+
+    /**
+     * 按当前模式绑定用例。
+     *
+     * 拍照/扫码：Preview + ImageCapture + ImageAnalysis（HDR 时为 Preview + ImageCapture）。
+     * 录像：Preview + VideoCapture。
+     *
+     * 录像模式下不绑定 ImageCapture / ImageAnalysis，因此拍照与扫码逻辑不会受到影响；
+     * 绑定顺序在各模式内保持稳定。
+     */
+    private fun bindCurrentModeUseCases() {
+        mCameraProvider.unbindAll()
+        val videoCapture = mVideoCapture
+        val camera = if (mCaptureMode == CAPTURE_MODE_VIDEO && videoCapture != null) {
+            mCameraProvider.bindToLifecycle(
+                this,
+                mCameraSelector,
+                mPreview,
+                videoCapture
+            )
+        } else if (isEnabledHdr && mExtensionsManager.isExtensionAvailable(
+                mCameraSelector,
+                ExtensionMode.HDR
+            )
+        ) {
+            val hdrCameraSelector = mExtensionsManager.getExtensionEnabledCameraSelector(
+                mCameraSelector,
+                ExtensionMode.HDR
+            )
+            mCameraProvider.bindToLifecycle(
+                this,
+                hdrCameraSelector,
+                mPreview,
+                mImageCapture
+            )
+        } else {
+            mCameraProvider.bindToLifecycle(
+                this,
+                mCameraSelector,
+                mPreview,
+                mImageCapture,
+                mImageAnalysis
+            )
+        }
+        mCameraInfo = camera.cameraInfo
+        mCameraControl = camera.cameraControl
+        mTorchEnabled = false
+        initCameraListener()
+        updateModeUi()
+    }
+
+    /**
+     * 开始 / 停止录像
+     */
+    private fun toggleRecording() {
+        if (mRecording == null) {
+            startRecording()
+        } else {
+            stopRecording()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startRecording() {
+        val videoCapture = mVideoCapture ?: return
+        if (mRecording != null) {
+            return
+        }
+        val outputOptions = MediaStoreOutputOptions.Builder(
+            contentResolver,
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        ).setContentValues(MediaStoreUtils.getVideoContentValues()).build()
+
+        var pendingRecording = videoCapture.output.prepareRecording(this, outputOptions)
+        val audioGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (audioGranted) {
+            pendingRecording = pendingRecording.withAudioEnabled()
+        } else {
+            ToastUtils.showShort("无录音权限，仅录制画面")
+        }
+
+        mRecording = pendingRecording.start(executor) { event ->
+            when (event) {
+                is VideoRecordEvent.Start -> {
+                    setRecordingUi(true)
+                }
+                is VideoRecordEvent.Status -> {
+                    val seconds =
+                        TimeUnit.NANOSECONDS.toSeconds(event.recordingStats.recordedDurationNanos)
+                    mBinding.tvRecordTime.text = formatDuration(seconds)
+                }
+                is VideoRecordEvent.Finalize -> {
+                    if (!event.hasError()) {
+                        mVideoPathUri = event.outputResults.outputUri
+                        mIsLastSavedVideo = true
+                        ImageLoaderManager.Builder()
+                            .setImagePath(mVideoPathUri)
+                            .setPlaceholder(R.mipmap.image_loading)
+                            .setErrorImage(R.mipmap.image_load_err)
+                            .build(mBinding.ivPictures)
+                            .loadImage()
+                    } else {
+                        val msg = "视频保存失败: " + event.error
+                        showMsg(msg)
+                        LogUtils.e(msg)
+                    }
+                    mRecording = null
+                    setRecordingUi(false)
+                }
+            }
+        }
+    }
+
+    private fun stopRecording() {
+        mRecording?.stop()
+    }
+
+    /**
+     * 录像中锁定模式 / 比例 / 摄像头切换，保证绑定稳定
+     */
+    private fun setRecordingUi(recording: Boolean) {
+        mBinding.tvRecordTime.visibility = if (recording) View.VISIBLE else View.GONE
+        if (recording) {
+            mBinding.tvRecordTime.text = formatDuration(0)
+        }
+        mBinding.btnMode.isEnabled = !recording
+        mBinding.btnAspect.isEnabled = !recording
+        mBinding.btnCameraSelector.isEnabled = !recording
+        mBinding.captureButton.setImageResource(
+            if (recording) android.R.drawable.ic_media_pause
+            else android.R.drawable.presence_video_online
+        )
+    }
+
+    private fun formatDuration(totalSeconds: Long): String {
+        val minutes = totalSeconds / 60
+        val seconds = totalSeconds % 60
+        return String.format(java.util.Locale.getDefault(), "%02d:%02d", minutes, seconds)
+    }
+
+    /**
+     * 根据当前模式刷新按钮状态。HDR（扩展）不支持录像，录像模式下禁用。
+     */
+    @SuppressLint("SetTextI18n")
+    private fun updateModeUi() {
+        if (mCaptureMode == CAPTURE_MODE_VIDEO) {
+            mBinding.btnMode.text = "模式：录像"
+            mBinding.captureButton.setImageResource(android.R.drawable.presence_video_online)
+            mBinding.btnCameraHdr.isEnabled = false
+            mBinding.btnCameraHdr.text = "HDR: 录像不可用"
+            mBinding.btnLight.text = if (mTorchEnabled) "手电筒：开" else "手电筒：关"
+        } else {
+            mBinding.btnMode.text = "模式：拍照"
+            mBinding.captureButton.setImageResource(android.R.drawable.ic_menu_camera)
+            mBinding.btnLight.text = when (mImageCapture.flashMode) {
+                ImageCapture.FLASH_MODE_ON -> "闪光灯：开"
+                ImageCapture.FLASH_MODE_OFF -> "闪光灯：关"
+                else -> "闪光灯：自动"
+            }
+            val hdrAvailable = mExtensionsManager.isExtensionAvailable(
+                mCameraSelector,
+                ExtensionMode.HDR
+            )
+            mBinding.btnCameraHdr.isEnabled = hdrAvailable
+            if (!hdrAvailable) {
+                isEnabledHdr = false
+                mBinding.btnCameraHdr.text = "HDR: 不支持的扩展"
+            } else {
+                mBinding.btnCameraHdr.text = if (isEnabledHdr) "HDR: 已开启" else "HDR: 已关闭"
+            }
+        }
+    }
+
+    /**
+     * 进入录像模式时按需申请录音权限（拍照 / 扫码路径不会触发该请求）
+     */
+    private fun requestAudioPermissionIfNeeded() {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            initCheckPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                object : OnPermissionCallback {
+                    override fun onSuccess() {}
+                    override fun onError() {
+                        ToastUtils.showShort("未授予录音权限，录像将不包含声音")
+                    }
+                })
+        }
+    }
+
+    /**
      * 更改相机参数
      *
      * @param changeType
@@ -459,23 +717,21 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
     private fun changeCameraConfig(changeType: Int) {
         when (changeType) {
             CHANGE_TYPE_RATIO -> {
-                if (mCameraProvider.isBound(mImageCapture)) {
-                    mCameraProvider.unbind(mImageCapture)
+                if (mCaptureMode == CAPTURE_MODE_VIDEO) {
+                    initPreview()
+                    bindCurrentModeUseCases()
+                } else {
+                    if (mCameraProvider.isBound(mImageCapture)) {
+                        mCameraProvider.unbind(mImageCapture)
+                    }
+                    initImageCapture()
+                    initHdr()
+                    mCameraProvider.bindToLifecycle(this, mCameraSelector, mImageCapture)
                 }
-                initImageCapture()
-                initHdr()
-                mCameraProvider.bindToLifecycle(this, mCameraSelector, mImageCapture)
             }
             CHANGE_TYPE_SELECTOR -> {
-                mCameraProvider.unbindAll()
                 initUseCases()
-                mCameraProvider.bindToLifecycle(
-                    this,
-                    mCameraSelector,
-                    mPreview,
-                    mImageCapture,
-                    mImageAnalysis
-                )
+                bindCurrentModeUseCases()
             }
             CHANGE_TYPE_HDR -> {
                 if (mCameraProvider.isBound(mPreview)) {
@@ -501,6 +757,15 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
                 } else {
                     mCameraProvider.bindToLifecycle(this, mCameraSelector, mPreview, mImageCapture)
                 }
+            }
+            CHANGE_TYPE_MODE -> {
+                if (mCaptureMode == CAPTURE_MODE_VIDEO) {
+                    // 录像不支持 HDR 扩展，进入录像模式前关闭
+                    isEnabledHdr = false
+                    requestAudioPermissionIfNeeded()
+                }
+                initUseCases()
+                bindCurrentModeUseCases()
             }
         }
     }
@@ -539,6 +804,16 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
 
     companion object {
         /**
+         * 拍照模式
+         */
+        private const val CAPTURE_MODE_PHOTO = 0
+
+        /**
+         * 录像模式
+         */
+        private const val CAPTURE_MODE_VIDEO = 1
+
+        /**
          * 切换比例
          */
         private const val CHANGE_TYPE_RATIO = 0
@@ -552,5 +827,10 @@ class CameraXDemoActivity : BaseActivity<ActivityCameraxDemoBinding>(), CameraXC
          * HDR
          */
         private const val CHANGE_TYPE_HDR = 2
+
+        /**
+         * 切换拍照/录像模式
+         */
+        private const val CHANGE_TYPE_MODE = 3
     }
 }

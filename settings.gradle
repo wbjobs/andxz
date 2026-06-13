@@ -41,6 +41,7 @@ dependencyResolutionManagement {
             alias('androidx-camera-view').to('androidx.camera', 'camera-view').versionRef('camerax')
             alias('androidx-camera-extensions').to('androidx.camera', 'camera-extensions').versionRef('camerax')
             alias('androidx-camera-lifecycle').to('androidx.camera', 'camera-lifecycle').versionRef('camerax')
+            alias('androidx-camera-video').to('androidx.camera', 'camera-video').versionRef('camerax')
 
             alias('kotlin-stdlib').to('org.jetbrains.kotlin', 'kotlin-stdlib').versionRef('kotlin')
             alias('kotlinx-coroutines-core').to('org.jetbrains.kotlinx', 'kotlinx-coroutines-core').versionRef('kotlinx')
@@ -84,7 +85,7 @@ dependencyResolutionManagement {
             alias('bugly').to('com.tencent.bugly:crashreport_upgrade:1.5.23')
 
             bundle('core', ['androidx-appcompat', 'androidx-core', 'kotlin-stdlib'])
-            bundle('cameraX', ['androidx-camera-camera2', 'androidx-camera-view', 'androidx-camera-extensions', 'androidx-camera-lifecycle'])
+            bundle('cameraX', ['androidx-camera-camera2', 'androidx-camera-view', 'androidx-camera-extensions', 'androidx-camera-lifecycle', 'androidx-camera-video'])
             bundle('okhttp', ['okhttp-core', 'okhttp-urlconnection', 'okhttp-logging'])
             bundle('retrofit', ['retrofit-core', 'retrofit-converter-gson', 'retrofit-converter-scalars'])
         }

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew :app:assembleDebug --console=plain)",
+      "Bash(gradle -v)",
+      "Read(//c/Users/61910/.gradle/wrapper/dists/gradle-7.3.3-all/**)"
+    ]
+  }
+}

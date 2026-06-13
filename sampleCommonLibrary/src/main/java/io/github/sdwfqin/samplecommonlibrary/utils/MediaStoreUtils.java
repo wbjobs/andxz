@@ -24,6 +24,16 @@ public class MediaStoreUtils {
         return getImageContentValues("image/jpeg", filePath, fileName);
     }
 
+    public static ContentValues getVideoContentValues() {
+        String fileName = UUID.randomUUID().toString() + ".mp4";
+        String filePath = PathUtils.getExternalMoviesPath() + File.separator + AppUtils.getAppName();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            filePath = Environment.DIRECTORY_MOVIES + File.separator + AppUtils.getAppName();
+        }
+        LogUtils.e(filePath);
+        return getImageContentValues("video/mp4", filePath, fileName);
+    }
+
     public static ContentValues getImageContentValues(String mimeType, String filePath, String fileName) {
         long timeMillis = System.currentTimeMillis();
 
