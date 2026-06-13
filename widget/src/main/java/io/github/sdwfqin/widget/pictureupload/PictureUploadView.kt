@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.blankj.utilcode.util.ConvertUtils
 import io.github.sdwfqin.widget.R
@@ -105,6 +106,71 @@ class PictureUploadView<T : PictureUploadModel> constructor(
                 }
             }
         }
+
+        // 长按拖拽排序：末尾 null("+") 占位不可拖动、也不可作为落点，保证其恒在末尾
+        val dragCallback = object : ItemTouchHelper.Callback() {
+            private var dragMoved = false
+
+            override fun isLongPressDragEnabled() = true
+
+            override fun getMovementFlags(
+                rv: RecyclerView,
+                vh: RecyclerView.ViewHolder
+            ): Int {
+                val pos = vh.adapterPosition
+                if (pos == RecyclerView.NO_POSITION || mDataList[pos] == null) {
+                    return makeMovementFlags(0, 0)
+                }
+                val drag = ItemTouchHelper.UP or ItemTouchHelper.DOWN or
+                        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+                return makeMovementFlags(drag, 0)
+            }
+
+            override fun canDropOver(
+                rv: RecyclerView,
+                current: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val to = target.adapterPosition
+                return to != RecyclerView.NO_POSITION && mDataList[to] != null
+            }
+
+            override fun onMove(
+                rv: RecyclerView,
+                vh: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val from = vh.adapterPosition
+                val to = target.adapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) {
+                    return false
+                }
+                // 双保险：不允许落到占位("+")上
+                if (mDataList[to] == null) {
+                    return false
+                }
+                if (from < to) {
+                    for (i in from until to) Collections.swap(mDataList, i, i + 1)
+                } else {
+                    for (i in from downTo to + 1) Collections.swap(mDataList, i, i - 1)
+                }
+                mUploadAdapter.notifyItemMoved(from, to)
+                dragMoved = true
+                return true
+            }
+
+            override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                super.clearView(rv, vh)
+                // 仅在顺序真正变化时回调最终顺序
+                if (dragMoved) {
+                    dragMoved = false
+                    mCallback?.onSort(mDataList.filterNotNull())
+                }
+            }
+        }
+        ItemTouchHelper(dragCallback).attachToRecyclerView(mRecyclerView)
     }
 
     /**

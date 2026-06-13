@@ -1,6 +1,7 @@
 package io.github.sdwfqin.quickseed.ui.components
 
 import android.content.Intent
+import android.util.Log
 import com.alibaba.android.arouter.facade.annotation.Route
 import com.zhihu.matisse.Matisse
 import io.github.sdwfqin.quickseed.constants.ArouterConstants
@@ -46,6 +47,10 @@ class PictureUploadActivity : SampleBaseActivity<ActivityPictureUploadBinding>()
 
             override fun onAddPic(maxPic: Int, list: List<PictureModel>) {
                 PictureSelectUtils.SelectSystemPhoto(mContext, RESULT_PHOTO_SELECT, maxPic)
+            }
+
+            override fun onSort(list: List<PictureModel>) {
+                Log.i("PictureUpload", "排序后顺序：" + list.map { it.pictureImage })
             }
         })
     }
