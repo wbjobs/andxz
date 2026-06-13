@@ -26,8 +26,15 @@ abstract class BaseMvvmActivity<V : ViewBinding, VM : BaseViewModel> : BaseActiv
                     hideProgress()
                 }
             }
+        }
+        lifecycleScope.launch {
             mVm.eventError.collect {
                 commonNetworkErrorListener(it)
+            }
+        }
+        lifecycleScope.launch {
+            mVm.viewEffect.collect {
+                onViewEffect(it)
             }
         }
     }
@@ -43,5 +50,17 @@ abstract class BaseMvvmActivity<V : ViewBinding, VM : BaseViewModel> : BaseActiv
     protected open fun commonNetworkErrorListener(throwable: Throwable) {
         LogUtils.e(throwable)
         // TODO 其实这里可以写一下默认处理方式，可以在业务模块写网络异常处理
+    }
+
+    /**
+     * 处理一次性 UI 事件
+     */
+    protected open fun onViewEffect(effect: ViewEffect) {
+        when (effect) {
+            is ViewEffect.Toast -> showMsg(effect.message)
+            ViewEffect.Finish -> finish()
+            ViewEffect.NavigateBack -> onBackPressed()
+            is ViewEffect.Custom -> { /* 子类自行处理 */ }
+        }
     }
 }
