@@ -10,17 +10,33 @@ import java.util.*
  */
 object ProgressManager {
 
+    /**
+     * 内部标识头：用于在网络拦截器里按「url + header」区分进度，
+     * 避免同一 url 不同 header（不同登录态）串进度。
+     * 仅用于本地进度匹配，转发前会被移除，不会发往服务器。
+     */
+    const val IDENTIFICATION_HEADER = "X-ImageLoader-Id"
+
     private val listenersMap = Collections.synchronizedMap(HashMap<String, OnProgressListener>())
 
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addNetworkInterceptor { chain: Interceptor.Chain ->
                 val request = chain.request()
-                val response = chain.proceed(request)
+                // 优先用标识头作为进度 key（同一 url 不同 header 也能区分）；无则回退到 url
+                val identification = request.header(IDENTIFICATION_HEADER)
+                val progressKey = identification ?: request.url().toString()
+                // 标识头仅用于本地进度匹配，转发前移除，避免外泄到服务器
+                val forwardRequest = if (identification != null) {
+                    request.newBuilder().removeHeader(IDENTIFICATION_HEADER).build()
+                } else {
+                    request
+                }
+                val response = chain.proceed(forwardRequest)
                 response.newBuilder()
                     .body(
                         ProgressResponseBody(
-                            request.url().toString(),
+                            progressKey,
                             LISTENER,
                             response.body()!!
                         )

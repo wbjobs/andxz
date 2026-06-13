@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew :imageloader:compileDebugKotlin :widget:compileDebugKotlin :quicklib:compileDebugKotlin :app:compileDebugKotlin --console=plain)",
+      "Bash(gradle -v)"
+    ]
+  }
+}
