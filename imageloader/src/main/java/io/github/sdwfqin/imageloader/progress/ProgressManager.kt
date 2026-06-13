@@ -10,6 +10,11 @@ import java.util.*
  */
 object ProgressManager {
 
+    /**
+     * 用于在 HTTP 请求头中传递进度追踪 key 的 header 名称
+     */
+    const val HEADER_PROGRESS_KEY = "X-Progress-Key"
+
     private val listenersMap = Collections.synchronizedMap(HashMap<String, OnProgressListener>())
 
     val okHttpClient: OkHttpClient by lazy {
@@ -17,10 +22,12 @@ object ProgressManager {
             .addNetworkInterceptor { chain: Interceptor.Chain ->
                 val request = chain.request()
                 val response = chain.proceed(request)
+                // 优先读自定义追踪 key，回退到 URL（兼容无 header 的场景）
+                val key = request.header(HEADER_PROGRESS_KEY) ?: request.url().toString()
                 response.newBuilder()
                     .body(
                         ProgressResponseBody(
-                            request.url().toString(),
+                            key,
                             LISTENER,
                             response.body()!!
                         )
@@ -35,14 +42,14 @@ object ProgressManager {
      */
     private val LISTENER: ProgressResponseBody.InternalProgressListener =
         object : ProgressResponseBody.InternalProgressListener {
-            override fun onProgress(url: String, bytesRead: Long, totalBytes: Long) {
-                val onProgressListener = getProgressListener(url)
+            override fun onProgress(key: String, bytesRead: Long, totalBytes: Long) {
+                val onProgressListener = getProgressListener(key)
                 if (onProgressListener != null) {
                     val percentage = (bytesRead * 1f / totalBytes * 100f).toInt()
                     onProgressListener.onLoading(percentage)
                     if (percentage >= 100) {
                         onProgressListener.onLoadSuccess()
-                        removeListener(url)
+                        removeListener(key)
                     }
                 }
             }

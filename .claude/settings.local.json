@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(where python:*)",
+      "Bash(python:*)",
+      "Bash(ls gradlew*)",
+      "Bash(echo $ANDROID_HOME)",
+      "Bash(echo $JAVA_HOME)",
+      "Read(//e/claudeCoding/my-worktrees/andxz-5/qwen-bench-andxz-5-qwen-20260614-020812/$LOCALAPPDATA/Android/**)",
+      "Read(//d/Android/**)",
+      "Read(//e/claudeCoding/my-worktrees/andxz-5/qwen-bench-andxz-5-qwen-20260614-020812/$HOME/AppData/Local/Android/**)"
+    ]
+  }
+}

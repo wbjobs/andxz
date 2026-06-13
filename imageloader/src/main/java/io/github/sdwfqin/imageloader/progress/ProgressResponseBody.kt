@@ -11,7 +11,7 @@ import java.io.IOException
  * @author by sunfusheng on 2017/6/14.
  */
 class ProgressResponseBody internal constructor(
-    private val url: String,
+    private val key: String,
     private val internalProgressListener: InternalProgressListener?,
     private val responseBody: ResponseBody
 ) : ResponseBody() {
@@ -46,7 +46,7 @@ class ProgressResponseBody internal constructor(
                     lastTotalBytesRead = totalBytesRead
                     MAIN_THREAD_HANDLER.post {
                         internalProgressListener
-                            .onProgress(url, totalBytesRead, contentLength())
+                            .onProgress(key, totalBytesRead, contentLength())
                     }
                 }
                 return bytesRead
@@ -55,7 +55,7 @@ class ProgressResponseBody internal constructor(
     }
 
     internal interface InternalProgressListener {
-        fun onProgress(url: String, bytesRead: Long, totalBytes: Long)
+        fun onProgress(key: String, bytesRead: Long, totalBytes: Long)
     }
 
     companion object {
