@@ -18,6 +18,8 @@
     <uses-feature android:name="android.hardware.camera" />
     <!-- 许可调用相机自动对焦 -->
     <uses-feature android:name="android.hardware.camera.autofocus" />
+    <!-- 录像：录音权限 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application>
         <activity

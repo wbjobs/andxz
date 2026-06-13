@@ -68,6 +68,16 @@
             android:layout_height="wrap_content"
             android:layout_margin="10dp"
             android:text="4:3"
+            app:layout_constraintBottom_toTopOf="@+id/btn_mode"
+            app:layout_constraintLeft_toLeftOf="@+id/btn_light"
+            app:layout_constraintRight_toRightOf="@+id/btn_light" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="10dp"
+            android:text="录像"
             app:layout_constraintBottom_toTopOf="@+id/btn_light"
             app:layout_constraintLeft_toLeftOf="@+id/btn_light"
             app:layout_constraintRight_toRightOf="@+id/btn_light" />
