@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(./gradlew :quicklib:compileDebugJavaWithJavac --console=plain)",
+      "Bash(gradle -v)",
+      "Read(//c/Users/61910/.gradle/wrapper/dists/**)",
+      "Read(//c/Users/61910/.gradle/caches/modules-2/files-2.1/**)"
+    ]
+  }
+}

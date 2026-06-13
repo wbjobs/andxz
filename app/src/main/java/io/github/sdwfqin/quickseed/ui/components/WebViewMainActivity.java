@@ -5,6 +5,8 @@ import android.widget.ArrayAdapter;
 import com.alibaba.android.arouter.facade.annotation.Route;
 import com.alibaba.android.arouter.launcher.ARouter;
 
+import java.util.HashMap;
+
 import io.github.sdwfqin.quicklib.base.BaseActivity;
 import io.github.sdwfqin.quicklib.webview.QuickWebViewActivity;
 import io.github.sdwfqin.quicklib.webview.QuickWebViewLoadDataActivity;
@@ -26,7 +28,8 @@ public class WebViewMainActivity extends BaseActivity<ActivitySampleListBinding>
     private String[] mTitle = new String[]{
             "默认",
             "自定义",
-            "加载本地html"
+            "加载本地html",
+            "自定义UA/Header/隐藏标题栏"
     };
 
     @Override
@@ -55,6 +58,18 @@ public class WebViewMainActivity extends BaseActivity<ActivitySampleListBinding>
                 case 2:
                     QuickWebViewLoadDataActivity.launch(null, "测试标题", Constants.HEAD + "哈哈哈哈" + Constants.END, false);
                     break;
+                case 3: {
+                    HashMap<String, String> headers = new HashMap<>();
+                    headers.put("X-Quick-Demo", "1");
+                    QuickWebViewActivity.launch(
+                            "https://httpbin.org/get",
+                            "自定义入口",
+                            false,
+                            false,
+                            "Mozilla/5.0 QuickSeed-CustomUA",
+                            headers);
+                    break;
+                }
                 default:
             }
         });

@@ -5,8 +5,11 @@ import android.view.View;
 import com.alibaba.android.arouter.facade.annotation.Route;
 import com.alibaba.android.arouter.launcher.ARouter;
 import com.blankj.utilcode.util.StringUtils;
+
+import java.util.HashMap;
+import java.util.Map;
+
 import io.github.sdwfqin.quicklib.base.QuickArouterConstants;
-import io.github.sdwfqin.quicklib.base.QuickConstants;
 
 /**
  * 描述：加载htmlData的WebViewActivity
@@ -29,28 +32,58 @@ public class QuickWebViewLoadDataActivity extends QuickBaseWebViewActivity {
     }
 
     /**
-     * @param baseUrl
+     * @param baseUrl 资源解析的 baseUrl
      * @param title   标题
      * @param content html文本
      */
     public static void launch(String baseUrl, String title, String content) {
-        launch("", title, content, true);
+        launch(baseUrl, title, content, true);
     }
 
     /**
-     * @param baseUrl
+     * @param baseUrl      资源解析的 baseUrl
      * @param title        标题
      * @param content      html文本
      * @param autoSetTitle 是否自动监听设置标题
      */
     public static void launch(String baseUrl, String title, String content, boolean autoSetTitle) {
+        launch(baseUrl, title, content, autoSetTitle, true);
+    }
+
+    /**
+     * @param baseUrl      资源解析的 baseUrl
+     * @param title        标题
+     * @param content      html文本
+     * @param autoSetTitle 是否自动监听设置标题
+     * @param showTitleBar 是否显示顶部标题栏
+     */
+    public static void launch(String baseUrl, String title, String content, boolean autoSetTitle, boolean showTitleBar) {
+        launch(baseUrl, title, content, autoSetTitle, showTitleBar, null, null);
+    }
+
+    /**
+     * 加载 htmlData（完整参数）
+     *
+     * @param baseUrl      资源解析的 baseUrl
+     * @param title        标题
+     * @param content      html文本
+     * @param autoSetTitle 是否自动监听设置标题
+     * @param showTitleBar 是否显示顶部标题栏
+     * @param userAgent    自定义 UserAgent，为空则使用默认值
+     * @param headers      自定义请求头（对纯内联数据无网络请求可附加，仅为三层入口对称保留）
+     */
+    public static void launch(String baseUrl, String title, String content, boolean autoSetTitle,
+                              boolean showTitleBar, String userAgent, HashMap<String, String> headers) {
         ARouter
                 .getInstance()
                 .build(QuickArouterConstants.QUICK_WEBVIEWLOADDATA)
-                .withString("title", title)
-                .withString("content", content)
-                .withString("baseUrl", baseUrl)
-                .withBoolean("autoSetTitle", autoSetTitle)
+                .withString(KEY_TITLE, title)
+                .withString(KEY_CONTENT, content)
+                .withString(KEY_BASE_URL, baseUrl)
+                .withBoolean(KEY_AUTO_SET_TITLE, autoSetTitle)
+                .withBoolean(KEY_SHOW_TITLE_BAR, showTitleBar)
+                .withString(KEY_USER_AGENT, userAgent)
+                .withSerializable(KEY_HEADERS, headers)
                 .navigation();
     }
 
@@ -58,8 +91,8 @@ public class QuickWebViewLoadDataActivity extends QuickBaseWebViewActivity {
     protected void initEventAndData() {
         super.initEventAndData();
 
-        mContent = getIntent().getStringExtra("content");
-        mBaseUrl = getIntent().getStringExtra("baseUrl");
+        mContent = getIntent().getStringExtra(KEY_CONTENT);
+        mBaseUrl = getIntent().getStringExtra(KEY_BASE_URL);
 
         loadDataHtml();
     }
@@ -73,7 +106,7 @@ public class QuickWebViewLoadDataActivity extends QuickBaseWebViewActivity {
         } else {
             mAgentWeb
                     .getUrlLoader()
-                    .loadDataWithBaseURL(QuickConstants.INSTANCE.getBASE_URL(), mContent, "text/html", "UTF-8", null);
+                    .loadDataWithBaseURL(mBaseUrl, mContent, "text/html", "UTF-8", null);
         }
     }
 
@@ -84,11 +117,27 @@ public class QuickWebViewLoadDataActivity extends QuickBaseWebViewActivity {
 
     @Override
     public String getActivityTitle() {
-        return getIntent().getStringExtra("title");
+        return getIntent().getStringExtra(KEY_TITLE);
     }
 
     @Override
     protected boolean isAutoSetTitle() {
-        return getIntent().getBooleanExtra("autoSetTitle", true);
+        return getIntent().getBooleanExtra(KEY_AUTO_SET_TITLE, true);
+    }
+
+    @Override
+    protected boolean isShowTitleBar() {
+        return getIntent().getBooleanExtra(KEY_SHOW_TITLE_BAR, true);
+    }
+
+    @Override
+    protected String getUserAgent() {
+        return getIntent().getStringExtra(KEY_USER_AGENT);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    protected Map<String, String> getHttpHeaders() {
+        return (HashMap<String, String>) getIntent().getSerializableExtra(KEY_HEADERS);
     }
 }
