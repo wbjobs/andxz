@@ -4,6 +4,7 @@ import androidx.lifecycle.liveData
 import com.blankj.utilcode.util.LogUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.sdwfqin.quicklib.mvvm.BaseViewModel
+import io.github.sdwfqin.quicklib.mvvm.UiEffect
 import io.github.sdwfqin.quickseed.data.bean.WeatherBean
 import io.github.sdwfqin.quickseed.data.repository.WeatherRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +45,8 @@ class WeatherViewModel @Inject constructor(
 
         launch({
             _uiState.value = UiState.Success(repository.getWeather(map))
+            // 一次性事件示例：成功后弹个 toast，无需再往 uiState 里硬塞瞬时状态
+            sendEffect(UiEffect.ShowToast("天气加载成功"))
         })
     }
 

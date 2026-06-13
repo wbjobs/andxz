@@ -1,6 +1,8 @@
 package io.github.sdwfqin.quicklib.mvvm
 
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewbinding.ViewBinding
 import com.blankj.utilcode.util.LogUtils
 import io.github.sdwfqin.quicklib.base.BaseActivity
@@ -30,12 +32,29 @@ abstract class BaseMvvmActivity<V : ViewBinding, VM : BaseViewModel> : BaseActiv
                 commonNetworkErrorListener(it)
             }
         }
+        // 一次性事件通道：仅在页面至少处于 STARTED 时消费，重建后不会重复消费旧事件
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                mVm.effect.collect { handleEffect(it) }
+            }
+        }
     }
 
     /**
      * 获取ViewModel
      */
     protected abstract fun getViewModel(): VM
+
+    /**
+     * 统一处理一次性事件，内置 [UiEffect.ShowToast] / [UiEffect.Finish]。
+     * 业务页面可重写处理自定义事件，并对未处理的事件调用 super。
+     */
+    protected open fun handleEffect(effect: UiEffect) {
+        when (effect) {
+            is UiEffect.ShowToast -> showMsg(effect.message)
+            UiEffect.Finish -> finish()
+        }
+    }
 
     /**
      * 通用网络异常回掉
