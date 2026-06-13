@@ -66,6 +66,10 @@ class QuickWindowFloatView(context: Application, data: Intent?) : WindowFloatVie
          * 允许拖动悬浮窗
          */
         setCanMove(true)
+        /**
+         * 启用位置记忆，dismiss 后重建可恢复上次位置
+         */
+        enablePositionPersistence("quick_float_view_position")
     }
 
     override fun getLayoutView(): Int {
